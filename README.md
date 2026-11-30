@@ -1,342 +1,154 @@
-# SKIN AI
+# SkinSense: Personal Skin Journal
 
-SKIN AI is a full-stack skincare analysis web app that combines image-based AI detection, skin-type prediction, and a hybrid recommendation engine. It uses trained YOLO checkpoints, a PyTorch classifier, and a scikit-learn ingredient model, then refines the output with rule-based safety logic for a more practical skincare routine.
+SkinSense is a local web prototype for recording a skincare check-in and viewing image-model outputs alongside questionnaire-based, rule-driven routine suggestions. It is an educational project, not a diagnostic or treatment service.
 
-## Highlights
+## Features
 
-- React + Vite frontend with Tailwind CSS, Framer Motion, Lucide icons, responsive layouts, and theme toggle
-- Guided multi-step experience:
-  - welcome
-  - user details
-  - five-image upload
-  - AI processing
-  - results report
-- FastAPI backend with modular services, upload handling, model loading, inference utilities, and CORS support
-- Real model integration for:
-  - `best.pt`
-  - `best_acne.pt`
-  - `skin_type_image.pth`
-  - `skincare_recommendation_model.pkl`
-- Hybrid recommendation logic with:
-  - sensitive-skin filtering
-  - acne severity adjustment
-  - ingredient conflict prevention
-  - AM/PM routine ordering
-- One-command launcher from `backend/main.py` that starts both backend and frontend
+- Responsive React and TypeScript interface with light and dark themes.
+- Two-photo check-in: a full-face image and a user-selected facial-region image.
+- Allergy and sensitivity prompts, previous-reaction notes, sun-protection habits, skincare goal, and optional notes.
+- Three separately reported inference services: acne severity (EfficientNet-B0), skin type (EfficientNet-B0), and skin-concern detection (Ultralytics YOLO).
+- Deterministic routine suggestions based on questionnaire choices and successful model outputs. This is not a learned product-ranking model or a product catalog.
+- Analysis summaries and theme preference stored in the current browser's `localStorage`; there is no account or cloud sync.
 
-## Age Support
+## Architecture
 
-This app is intended only for users aged 14 and above.
+```mermaid
+flowchart LR
+  U[React + TypeScript UI] -->|multipart photos and questionnaire| API[FastAPI]
+  API -->|full-face photo| A[EfficientNet-B0 acne checkpoint]
+  API -->|facial-region photo| S[EfficientNet-B0 skin-type checkpoint]
+  API -->|full-face photo| Y[YOLO skin-concern checkpoint]
+  A --> R[Rule-based guidance]
+  S --> R
+  Y --> R
+  Q[Questionnaire and sensitivity notes] --> R
+  R --> API
+  API --> U
+  U --> LS[(Browser localStorage: report summaries and theme)]
+```
 
-- frontend validation blocks ages under 14
-- backend validation also enforces `age >= 14`
+The frontend sends the two image files to the configured API. The backend preprocesses classifier images with EXIF orientation correction, RGB conversion, resize, and ImageNet mean/std normalization. The skin-type image size comes from checkpoint metadata when available and otherwise defaults to 384. The acne classifier uses 224 pixels. YOLO receives the full-face image with a 512-pixel inference size and configurable confidence threshold. Each model can be unavailable independently; `/api/health` reports its status and error.
 
-## Tech Stack
+The recommendation function selects general product categories and care notes from the questionnaire and successful model labels. Allergy matching is a lightweight text check against known ingredient names, not an exhaustive safety filter. Model confidence is not clinical certainty, and a lack of detections does not establish that skin is clear.
 
-### Frontend
+## Project layout
 
-- React 19
-- Vite
-- Tailwind CSS
-- Framer Motion
-- Lucide React
-- Axios
+```text
+.
+├── backend/
+│   ├── app/main.py              # FastAPI routes, checkpoint loaders, inference, and guidance
+│   ├── .env.example             # Relative checkpoint paths and YOLO threshold
+│   └── requirements.txt
+├── frontend/
+│   ├── src/App.tsx              # UI, API submission, and browser-local reports
+│   ├── src/main.tsx
+│   ├── src/styles.css
+│   ├── package.json
+│   └── .env.example
+├── model/                       # Three local inference checkpoints
+├── docs/SkinSense_System_Architecture.png
+├── shared/VALIDATION_CHECKLIST.md
+└── tests/check_backend_syntax.py
+```
+
+This folder is the current consolidated prototype. When synchronizing it with the previously published repository, older modular source files and evaluation artifacts may remain in Git for history and preservation; they are not imported by this app entrypoint. The current API is implemented in `backend/app/main.py` and the current UI entrypoint is `frontend/src/main.tsx`.
+
+## Requirements
+
+- Windows 10/11 (the example commands use PowerShell)
+- Python 3.10+
+- Node.js and npm
+- Sufficient disk space and memory for PyTorch, Torchvision, Ultralytics, and model checkpoints
+
+The exact Python packages are listed in `backend/requirements.txt`. Frontend dependency versions are described in `frontend/package.json` and locked in `frontend/package-lock.json`.
+
+## Setup and run
 
 ### Backend
 
-- Python 3.10+
-- FastAPI
-- Uvicorn
-- PyTorch + Torchvision
-- Ultralytics YOLO
-- scikit-learn
-- Joblib
-- Pillow
+From the repository root:
 
-## Project Structure
-
-```text
-SKINCARE_RECOMMENDATION/
-├── backend/
-│   ├── api/
-│   │   ├── routes/
-│   │   │   └── analysis.py
-│   │   └── schemas.py
-│   ├── models/
-│   │   ├── best.pt
-│   │   ├── best_acne.pt
-│   │   ├── skin_type_image.pth
-│   │   └── skincare_recommendation_model.pkl
-│   ├── services/
-│   │   ├── analysis_service.py
-│   │   ├── model_registry.py
-│   │   └── rule_engine.py
-│   ├── uploads/
-│   ├── utils/
-│   │   ├── file_handling.py
-│   │   └── image_processing.py
-│   ├── config.py
-│   ├── main.py
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── animations/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── hooks/
-│   │   ├── layouts/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── utils/
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── .env.example
-│   ├── index.html
-│   ├── package.json
-│   ├── postcss.config.js
-│   └── tailwind.config.js
-├── EVALUATIONS/
-├── MODELS/
-├── .gitignore
-└── README.md
+```powershell
+cd backend
+Copy-Item .env.example .env
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-## Application Flow
+Checkpoint paths in `backend/.env.example` are relative to the repository root. Change them in the untracked `backend/.env` if your files are elsewhere. The service attempts to load all three models at startup and keeps serving health information if a checkpoint fails to load.
 
-1. The welcome page introduces the experience.
-2. The user enters:
-   - name
-   - age
-   - sensitive skin preference
-   - sleep duration
-3. The user uploads 5 facial images:
-   - full face
-   - forehead
-   - left cheek
-   - right cheek
-   - nose
-4. The processing screen runs the AI pipeline.
-5. The backend:
-   - saves the uploaded images
-   - runs YOLO concern detection
-   - grades acne severity
-   - predicts skin type
-   - generates ingredient predictions
-   - applies rule-based safety logic
-6. The frontend renders a report-style results view with:
-   - skin type
-   - concerns
-   - acne severity
-   - recommended ingredients
-   - morning routine
-   - night routine
-   - disclaimer
-   - lifestyle tip
+### Frontend
 
-## Model Integration Notes
+In a second PowerShell window, from the repository root:
 
-### 1. Concern Detection
-
-`best.pt` is loaded through Ultralytics YOLO for general concern detection. The checkpoint includes these class names:
-
-- `Eyebag`
-- `Wrinkle`
-- `darkcircle`
-- `pigmentation`
-- `spots`
-
-`best_acne.pt` is loaded separately for acne detection.
-
-### 2. Acne Severity
-
-Acne severity is derived from aggregated acne detections across the uploaded angles and classified as:
-
-- Mild
-- Moderate
-- Severe
-
-### 3. Skin Type Model
-
-`skin_type_image.pth` is loaded into:
-
-```python
-torchvision.models.mobilenet_v3_small(num_classes=3)
+```powershell
+cd frontend
+Copy-Item .env.example .env
+npm ci
+npm run dev
 ```
 
-Predictions are averaged across the five uploaded views to produce the final skin type.
+Open the Vite URL, normally `http://localhost:5173`. `frontend/.env` sets `VITE_API_BASE_URL` (default: `http://127.0.0.1:8000`). Restart Vite after changing it. The backend CORS allowlist currently includes localhost and 127.0.0.1 on port 5173.
 
-### 4. Recommendation Model
+## Checkpoints
 
-`skincare_recommendation_model.pkl` is a `MultiOutputClassifier` that predicts ingredient suitability across 24 ingredient labels.
+| File | Loader expectation |
+|---|---|
+| `model/acne_model.pth` | PyTorch dictionary containing `model_state_dict`; optional `class_names`, otherwise the configured four severity labels are used. EfficientNet-B0 with four outputs is expected. |
+| `model/skin_type_model.pth` | PyTorch dictionary containing `model_state_dict` and a non-empty `classes` list. Optional `image_size` defaults to 384. EfficientNet-B0 with dropout 0.2 is expected. |
+| `model/skin_concern_model.pt` | Ultralytics YOLO checkpoint whose ordered names exactly match Blackhead, Dark Circles, Enlarged Pores, SkinRedness, Whitehead, Wrinkles. |
 
-The backend constructs a 21-feature input vector from:
-
-- user profile fields
-- concern counts
-- severity flags
-- skin type indicators
-- concern presence flags
-
-### 5. Hybrid Recommendation Logic
-
-The final recommendation output is not raw ML output. It combines:
-
-- ML-ranked ingredient suggestions
-- concern-based ingredient boosts
-- sensitive-skin filtering
-- active-conflict prevention
-- severity-aware adjustment
-- AM/PM routine ordering
+The checkpoint files are present in this local project, but their training code, provenance, validation data, and clinical performance are not included here. File presence alone does not prove compatibility. The runtime health endpoint is the check for whether each file loads with the configured architecture and metadata. Do not substitute the differently named checkpoints from earlier repository versions without verifying their architectures and class mappings.
 
 ## API
 
-### `GET /api/v1/health`
+Interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs` while the backend is running.
 
-Simple health check endpoint.
+| Method and path | Purpose |
+|---|---|
+| `GET /api/health` | Reports API/device status and per-model load state, error, and checkpoint path. |
+| `POST /api/analyze` | Accepts multipart form data and returns model outputs, general care notes, and rule-based ingredient/category suggestions. |
 
-### `POST /api/v1/analyze`
+`POST /api/analyze` accepts `full_face` and `skin_region` image files, an `age` selection (`16-17`, `18-24`, `25-34`, `35-44`, or `45+`), plus optional `allergies` (JSON string), `previous_reactions`, `sun_protection`, `skin_goal`, and `notes` fields. It returns `acne`, `skin_type`, and `yolo` model result objects, `advice`, and a disclaimer. Images are read for inference and are not written to an upload directory by this route. There is currently no explicit upload-size limit or image-format validation response contract.
 
-Multipart form endpoint for a complete skincare analysis.
+## Verification
 
-#### Form fields
+Run the included lightweight source/required-file check from the repository root:
 
-- `name`
-- `age`
-- `sensitive_skin`
-- `sleep_duration`
-- `full_face`
-- `forehead`
-- `left_cheek`
-- `right_cheek`
-- `nose`
-
-#### Age validation
-
-- minimum supported age: `14`
-- maximum supported age: `100`
-
-#### Response summary
-
-The API returns structured JSON with:
-
-- user name
-- skin type
-- acne severity
-- concern cards
-- recommended ingredients
-- morning routine
-- night routine
-- disclaimer
-- lifestyle tip
-
-The frontend transforms this into UI components and never displays raw JSON directly.
-
-## Setup
-
-### Prerequisites
-
-- Node.js 20+
-- Python 3.10+
-- `pip`
-
-### Backend Setup
-
-```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+```powershell
+python tests\check_backend_syntax.py
 ```
 
-### Frontend Setup
+Check the frontend production bundle with:
 
-```bash
+```powershell
 cd frontend
-npm install
+npm ci
+npm run build
 ```
 
-Optional environment file:
+For an end-to-end inference check, start the backend and inspect `/api/health`, then test with consented, representative images. The repository does not include automated model-accuracy tests or a verified evaluation protocol for the three current checkpoints. `shared/VALIDATION_CHECKLIST.md` records integration checks that still require manual confirmation.
 
-```bash
-copy .env.example .env
-```
+## Privacy and limitations
 
-## One-Command Run
-
-After installing dependencies once, you can start both backend and frontend from one terminal:
-
-```bash
-cd backend
-.venv\Scripts\activate
-python main.py
-```
-
-The launcher will:
-
-- start the backend API
-- start the frontend dev server
-- print the backend, docs, and frontend links in the terminal
-- automatically choose the next available ports if `8000` or `5173` are already in use
-
-Typical links:
-
-- backend API: `http://127.0.0.1:8000`
-- backend docs: `http://127.0.0.1:8000/docs`
-- frontend: `http://127.0.0.1:5173`
-
-If those ports are busy, the launcher may use alternatives such as `8001` or `5174`.
-
-## Manual Run
-
-If you prefer separate terminals:
-
-### Terminal 1
-
-```bash
-cd backend
-.venv\Scripts\activate
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --app-dir ..
-```
-
-### Terminal 2
-
-```bash
-cd frontend
-npm run dev -- --host 127.0.0.1 --port 5173
-```
-
-## Verification Notes
-
-The project has been sanity-checked with:
-
-- frontend lint: `npm run lint`
-- frontend production build: `npm run build`
-- backend model registry load
-- backend API validation through FastAPI `TestClient`
+- There is no authentication or cloud storage. The frontend stores report summaries (including model outputs and questionnaire-derived advice) and theme in browser `localStorage`.
+- Photos are sent to the configured API. With the documented local setup, that is the local machine; a remotely configured API would receive them over the network.
+- Model outputs may be wrong and can depend on lighting, image quality, training data, and representation. The model checkpoints are not established as clinically validated.
+- Recommendation rules are deterministic heuristics. They are not individualized medical care, an exhaustive allergy checker, or a verified commercial product database.
+- Check complete ingredient lists and stop products that cause a reaction. Seek a qualified healthcare professional for severe, persistent, painful, scarring, rapidly worsening, or infection-like concerns.
 
 ## Screenshots
 
-Add screenshots here after running the app:
+No application screenshots are currently included. The architecture illustration is available at [`docs/SkinSense_System_Architecture.png`](docs/SkinSense_System_Architecture.png).
 
-- `screenshots/welcome.png`
-- `screenshots/details.png`
-- `screenshots/upload.png`
-- `screenshots/processing.png`
-- `screenshots/results.png`
+## Future work
 
-## Future Improvements
+Potential next steps include validating checkpoint provenance and class order against training code, adding representative inference regression checks, defining an upload size/format policy, and documenting a reproducible model evaluation process.
 
-- product recommendation catalog integration
-- user history and saved reports
-- authentication and secure cloud storage for uploads
-- report export to PDF
-- dermatologist review workflow
-- stronger calibration if original training metadata becomes available for the 21-feature ingredient model
-- optional face-quality validation before inference
+## Medical disclaimer
 
-## Disclaimer
-
-SKIN AI is an assistive tool. It is not a medical diagnosis system and should not replace a dermatologist or healthcare professional.
-
-Always verify products and perform patch testing before use.
+SkinSense is an educational prototype. It does not diagnose, treat, cure, or prevent any condition and does not replace advice from a dermatologist or other qualified healthcare professional. Do not use its predictions to make medical decisions.

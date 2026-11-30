@@ -1,0 +1,11 @@
+# Before trusting the integration
+- [ ] Verify `.env` checkpoint paths point to the intended trained files.
+- [ ] Run backend and inspect `/api/health`; resolve any unavailable model errors.
+- [ ] Acne: checkpoint's `class_names` should match four severity labels.
+- [ ] Skin type: verify `classes` in checkpoint match the intended folder order and labels (not assumed Combination/Dry/etc.).
+- [ ] YOLO: checkpoint class names must exactly match the six training classes in the correct order.
+- [ ] Test all models against known validation images and compare with training-environment inference.
+- [ ] Test malformed image uploads, oversized files, missing models, and API-offline frontend state.
+- [ ] Ensure allergy selection/reaction notes influence advice; don't interpret the list as complete.
+- [ ] Test sun protection choices including "I don't use sun protection" and "I avoid sun protection due to sensitivity / reaction".
+- [ ] Remember: no detections is not proof of clear skin; model outputs are not diagnoses.

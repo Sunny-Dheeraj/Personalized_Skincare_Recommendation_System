@@ -1,0 +1,8 @@
+# Keep text files normalized across operating systems.
+* text=auto
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.pt binary
+*.pth binary
