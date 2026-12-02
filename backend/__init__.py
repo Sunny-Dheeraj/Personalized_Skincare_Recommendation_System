@@ -1,1 +1,0 @@
-"""Skincare recommendation backend package."""
